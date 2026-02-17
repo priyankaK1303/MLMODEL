@@ -4,6 +4,14 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from difflib import SequenceMatcher
 import re
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+from pathlib import Path
+import os
+
+# Create images folder if it doesn't exist
+IMAGES_FOLDER = Path("images")
+IMAGES_FOLDER.mkdir(exist_ok=True)
 
 
 # ------------------------------
@@ -377,6 +385,207 @@ def display_recipe(recipe_key, variant, variant_type, confidence, show_breakdown
     print("="*60)
 
 
+
+
+# ------------------------------
+# Visualization Functions
+# ------------------------------
+def plot_score_breakdown(score_breakdown, recipe_name, user_input, final_score, filename="score_breakdown.png"):
+    """Generate a bar chart showing individual metric scores."""
+    metrics = list(score_breakdown.keys())
+    scores = [score_breakdown[m] * 100 for m in metrics]
+    
+    plt.figure(figsize=(10, 6))
+    colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A']
+    bars = plt.bar(metrics, scores, color=colors, edgecolor='black', linewidth=1.5)
+    
+    # Add value labels on bars
+    for bar in bars:
+        height = bar.get_height()
+        plt.text(bar.get_x() + bar.get_width()/2., height,
+                f'{height:.1f}%',
+                ha='center', va='bottom', fontweight='bold', fontsize=10)
+    
+    plt.xlabel('Similarity Metrics', fontsize=12, fontweight='bold')
+    plt.ylabel('Score (%)', fontsize=12, fontweight='bold')
+    plt.title(f'Score Breakdown for "{user_input}" → {recipe_name}\nFinal Score: {final_score:.2%}', 
+              fontsize=14, fontweight='bold', pad=20)
+    plt.ylim(0, 105)
+    plt.grid(axis='y', alpha=0.3, linestyle='--')
+    plt.xticks(rotation=15, ha='right')
+    plt.tight_layout()
+    
+    filepath = IMAGES_FOLDER / filename
+    plt.savefig(filepath, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"✅ Saved: {filepath}")
+
+
+def plot_score_comparison(tfidf_score, ensemble_score, final_score, recipe_name, filename="score_comparison.png"):
+    """Generate a comparison chart of TF-IDF, Ensemble, and Final scores."""
+    categories = ['TF-IDF\nScore', 'Ensemble\nScore', 'Final\nScore']
+    scores = [tfidf_score * 100, ensemble_score * 100, final_score * 100]
+    
+    plt.figure(figsize=(10, 6))
+    colors = ['#3498db', '#e74c3c', '#2ecc71']
+    bars = plt.bar(categories, scores, color=colors, edgecolor='black', linewidth=2, width=0.6)
+    
+    # Add value labels
+    for bar in bars:
+        height = bar.get_height()
+        plt.text(bar.get_x() + bar.get_width()/2., height,
+                f'{height:.1f}%',
+                ha='center', va='bottom', fontweight='bold', fontsize=12)
+    
+    plt.ylabel('Confidence Score (%)', fontsize=12, fontweight='bold')
+    plt.title(f'Score Comparison for {recipe_name}', fontsize=14, fontweight='bold', pad=20)
+    plt.ylim(0, 105)
+    plt.grid(axis='y', alpha=0.3, linestyle='--')
+    plt.tight_layout()
+    
+    filepath = IMAGES_FOLDER / filename
+    plt.savefig(filepath, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"✅ Saved: {filepath}")
+
+
+def plot_top_matches(matches, user_input, filename="top_matches.png"):
+    """Generate a horizontal bar chart showing top recipe matches."""
+    if not matches:
+        return
+    
+    # Limit to top 5
+    top_matches = matches[:5]
+    recipe_names = [m[0].replace('_', ' ').title() for m in top_matches]
+    final_scores = [m[1] * 100 for m in top_matches]
+    
+    plt.figure(figsize=(10, 7))
+    colors = plt.cm.viridis(np.linspace(0.3, 0.9, len(recipe_names)))
+    bars = plt.barh(recipe_names, final_scores, color=colors, edgecolor='black', linewidth=1.5)
+    
+    # Add value labels
+    for i, bar in enumerate(bars):
+        width = bar.get_width()
+        plt.text(width, bar.get_y() + bar.get_height()/2.,
+                f' {width:.1f}%',
+                ha='left', va='center', fontweight='bold', fontsize=10)
+    
+    plt.xlabel('Confidence Score (%)', fontsize=12, fontweight='bold')
+    plt.ylabel('Recipe Name', fontsize=12, fontweight='bold')
+    plt.title(f'Top Recipe Matches for "{user_input}"', fontsize=14, fontweight='bold', pad=20)
+    plt.xlim(0, 105)
+    plt.grid(axis='x', alpha=0.3, linestyle='--')
+    plt.tight_layout()
+    
+    filepath = IMAGES_FOLDER / filename
+    plt.savefig(filepath, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"✅ Saved: {filepath}")
+
+
+def plot_metric_weights_pie(filename="metric_weights.png"):
+    """Generate a pie chart showing the weights used in ensemble scoring."""
+    weights = {
+        'Levenshtein': 0.25,
+        'Jaro-Winkler': 0.30,
+        'N-gram': 0.25,
+        'Subsequence': 0.20
+    }
+    
+    labels = list(weights.keys())
+    sizes = [w * 100 for w in weights.values()]
+    colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A']
+    explode = (0.05, 0.05, 0.05, 0.05)
+    
+    plt.figure(figsize=(10, 8))
+    wedges, texts, autotexts = plt.pie(sizes, explode=explode, labels=labels, colors=colors,
+                                        autopct='%1.1f%%', startangle=90, textprops={'fontsize': 11, 'fontweight': 'bold'})
+    
+    # Make percentage text more visible
+    for autotext in autotexts:
+        autotext.set_color('white')
+        autotext.set_fontsize(12)
+        autotext.set_fontweight('bold')
+    
+    plt.title('Ensemble Metric Weights Distribution', fontsize=14, fontweight='bold', pad=20)
+    plt.tight_layout()
+    
+    filepath = IMAGES_FOLDER / filename
+    plt.savefig(filepath, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"✅ Saved: {filepath}")
+
+
+def plot_all_metrics_comparison(score_breakdown, tfidf_score, ensemble_score, final_score, 
+                                recipe_name, user_input, filename="all_metrics.png"):
+    """Generate a comprehensive visualization with all metrics."""
+    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(16, 12))
+    fig.suptitle(f'Comprehensive Analysis: "{user_input}" → {recipe_name}', 
+                 fontsize=16, fontweight='bold', y=0.995)
+    
+    # 1. Score Breakdown (Bar Chart)
+    metrics = list(score_breakdown.keys())
+    scores = [score_breakdown[m] * 100 for m in metrics]
+    colors1 = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A']
+    bars1 = ax1.bar(metrics, scores, color=colors1, edgecolor='black', linewidth=1.5)
+    for bar in bars1:
+        height = bar.get_height()
+        ax1.text(bar.get_x() + bar.get_width()/2., height, f'{height:.1f}%',
+                ha='center', va='bottom', fontweight='bold', fontsize=9)
+    ax1.set_ylabel('Score (%)', fontweight='bold')
+    ax1.set_title('Individual Metric Scores', fontweight='bold', pad=10)
+    ax1.set_ylim(0, 105)
+    ax1.grid(axis='y', alpha=0.3, linestyle='--')
+    ax1.tick_params(axis='x', rotation=15)
+    
+    # 2. Score Comparison (Bar Chart)
+    categories = ['TF-IDF', 'Ensemble', 'Final']
+    comparison_scores = [tfidf_score * 100, ensemble_score * 100, final_score * 100]
+    colors2 = ['#3498db', '#e74c3c', '#2ecc71']
+    bars2 = ax2.bar(categories, comparison_scores, color=colors2, edgecolor='black', linewidth=2)
+    for bar in bars2:
+        height = bar.get_height()
+        ax2.text(bar.get_x() + bar.get_width()/2., height, f'{height:.1f}%',
+                ha='center', va='bottom', fontweight='bold', fontsize=10)
+    ax2.set_ylabel('Score (%)', fontweight='bold')
+    ax2.set_title('Score Type Comparison', fontweight='bold', pad=10)
+    ax2.set_ylim(0, 105)
+    ax2.grid(axis='y', alpha=0.3, linestyle='--')
+    
+    # 3. Metric Weights (Pie Chart)
+    weights = {'Levenshtein': 0.25, 'Jaro-Winkler': 0.30, 'N-gram': 0.25, 'Subsequence': 0.20}
+    labels = list(weights.keys())
+    sizes = [w * 100 for w in weights.values()]
+    colors3 = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A']
+    wedges, texts, autotexts = ax3.pie(sizes, labels=labels, colors=colors3,
+                                        autopct='%1.1f%%', startangle=90)
+    for autotext in autotexts:
+        autotext.set_color('white')
+        autotext.set_fontsize(10)
+        autotext.set_fontweight('bold')
+    ax3.set_title('Ensemble Weights', fontweight='bold', pad=10)
+    
+    # 4. Score Contribution (Stacked Bar)
+    tfidf_contribution = tfidf_score * 0.4 * 100
+    ensemble_contribution = ensemble_score * 0.6 * 100
+    ax4.barh(['Final Score'], [tfidf_contribution], color='#3498db', edgecolor='black', 
+             linewidth=2, label=f'TF-IDF (40%): {tfidf_contribution:.1f}%')
+    ax4.barh(['Final Score'], [ensemble_contribution], left=[tfidf_contribution], 
+             color='#e74c3c', edgecolor='black', linewidth=2, 
+             label=f'Ensemble (60%): {ensemble_contribution:.1f}%')
+    ax4.set_xlabel('Score Contribution (%)', fontweight='bold')
+    ax4.set_title(f'Final Score Composition: {final_score:.2%}', fontweight='bold', pad=10)
+    ax4.set_xlim(0, 105)
+    ax4.legend(loc='upper right', fontsize=9)
+    ax4.grid(axis='x', alpha=0.3, linestyle='--')
+    
+    plt.tight_layout()
+    filepath = IMAGES_FOLDER / filename
+    plt.savefig(filepath, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"✅ Saved: {filepath}")
+
+
 # ------------------------------
 # Main
 # ------------------------------
@@ -416,6 +625,29 @@ def main():
     print(f"   📊 Final Score: {final_score:.2%}")
     print(f"   🔤 TF-IDF Score: {tfidf_score:.2%}")
     print(f"   🎲 Ensemble Score: {ensemble_score:.2%}")
+    
+    # Generate all visualizations
+    print("\n📊 Generating visualization images...")
+    print("-"*50)
+    
+    # Generate individual charts
+    plot_score_breakdown(score_breakdown, recipe_name, user_input, final_score, 
+                        filename=f"score_breakdown_{recipe_key}.png")
+    
+    plot_score_comparison(tfidf_score, ensemble_score, final_score, recipe_name,
+                         filename=f"score_comparison_{recipe_key}.png")
+    
+    plot_top_matches(matches, user_input, 
+                    filename=f"top_matches_{user_input.replace(' ', '_')}.png")
+    
+    plot_metric_weights_pie(filename="metric_weights.png")
+    
+    plot_all_metrics_comparison(score_breakdown, tfidf_score, ensemble_score, final_score,
+                               recipe_name, user_input, 
+                               filename=f"comprehensive_analysis_{recipe_key}.png")
+    
+    print("-"*50)
+    print(f"✅ All images saved to '{IMAGES_FOLDER}' folder!")
     
     # Get user's condition choice
     print("\n📝 Step 2: Select Health Condition / Dietary Preference")

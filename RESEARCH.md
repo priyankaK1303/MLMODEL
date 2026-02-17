@@ -132,20 +132,7 @@ For our implementation, we use bigrams (n=2).
 
 **Time Complexity**: O(m + n)
 
-#### 3.2.4 Subsequence Similarity
 
-Based on the longest common subsequence (LCS):
-
-```
-Sim_subseq(s₁, s₂) = 2 × |LCS(s₁, s₂)| / (|s₁| + |s₂|)
-```
-
-**Time Complexity**: O(m × n)
-
-#### 3.2.5 TF-IDF with Cosine Similarity
-
-**TF-IDF Weight**:
-```
 w(t,d) = tf(t,d) × log(N / df(t))
 ```
 where:

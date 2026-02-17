@@ -1,0 +1,13 @@
+# Core Machine Learning Libraries
+numpy>=1.21.0
+scikit-learn>=1.0.0
+
+# Visualization
+matplotlib>=3.5.0
+
+# Standard library dependencies (included with Python, listed for reference)
+# json - built-in
+# pathlib - built-in (Python 3.4+)
+# difflib - built-in
+# re - built-in
+# os - built-in
